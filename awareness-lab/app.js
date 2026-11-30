@@ -62,4 +62,4 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if
 });
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('#main').focus();});
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);$('#main').focus({preventScroll:true});});
-fetch('content.json?v=motives-bank-1').then(r=>{if(!r.ok)throw Error('content');return r.json();}).then(d=>{data=d;render();}).catch(()=>{mount('<div class="panel"><h1>محتوا بارگذاری نشد</h1><p>اتصال را بررسی کن و صفحه را دوباره باز کن. برنامه باید از طریق آدرس وب اجرا شود.</p><button onclick="location.reload()">تلاش دوباره</button></div>');});
+fetch('content.json?v=motives-bank-2').then(r=>{if(!r.ok)throw Error('content');return r.json();}).then(d=>{data=d;render();}).catch(()=>{mount('<div class="panel"><h1>محتوا بارگذاری نشد</h1><p>اتصال را بررسی کن و صفحه را دوباره باز کن. برنامه باید از طریق آدرس وب اجرا شود.</p><button onclick="location.reload()">تلاش دوباره</button></div>');});
