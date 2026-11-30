@@ -1,1 +1,5 @@
-theme: Merlot
+title: دکتر وحیده سادات حسینی
+url: https://vahidehhosseini.ir
+exclude:
+  - README.md
+  - .vs
