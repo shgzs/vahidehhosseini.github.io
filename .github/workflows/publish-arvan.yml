@@ -1,0 +1,92 @@
+name: Publish public site to Arvan
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'build = package only; preview = no writes; publish = upload'
+        required: true
+        default: build
+        type: choice
+        options: [build, preview, publish]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arvan-vahideh-awareness
+  cancel-in-progress: false
+
+jobs:
+  arvan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Assemble only approved public files
+        env:
+          SITE_DIR: ${{ runner.temp }}/vahideh-public
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          destination = Path(os.environ["SITE_DIR"])
+          destination.mkdir()
+          public_files = (
+              "index.html", "about.html",
+              "css/home.css", "css/typography.css",
+              "fonts/Vazirmatn.woff2",
+              "images/brand-logo.webp", "images/portrait-720.webp",
+              "awareness-lab/index.html", "awareness-lab/app.js",
+              "awareness-lab/expansion.js", "awareness-lab/style.css",
+              "awareness-lab/brand.css", "awareness-lab/expansion.css",
+              "awareness-lab/brand-logo.webp", "awareness-lab/portrait-avatar.webp",
+              "awareness-lab/content.json", "awareness-lab/icon.svg",
+          )
+          for name in public_files:
+              source = Path(name)
+              assert source.is_file() and not any(p.is_symlink() for p in (source, *source.parents)), name
+              target = destination / name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(source, target)
+          homepage = destination / "index.html"
+          raw = homepage.read_bytes()
+          github = b"c13c96dc794b4b6ba99826007d01f8b5"
+          arvan = b"1ec692b6273f4b98835f5c0ac82acf3b"
+          assert raw.count(github) == 1 and arvan not in raw
+          homepage.write_bytes(raw.replace(github, arvan))
+          print("Prepared", len(public_files), "public files. Arvan's existing error page is excluded.")
+          PY
+      - name: Preview or upload to the existing bucket
+        if: inputs.mode == 'preview' || inputs.mode == 'publish'
+        env:
+          SITE_DIR: ${{ runner.temp }}/vahideh-public
+          MODE: ${{ inputs.mode }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.ARVAN_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.ARVAN_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ir-central1
+          AWS_EC2_METADATA_DISABLED: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" || { echo "::error::Arvan deployment credentials are not set."; exit 1; }
+          # No delete or ACL change. Test the endpoint and signing via preview before publish.
+          args=(--endpoint-url https://s3.ir-central1.arvanstorage.ir --no-follow-symlinks --no-progress)
+          if [[ "$MODE" == preview ]]; then args+=(--dryrun); fi
+          aws s3 sync "$SITE_DIR/" 's3://vahideh-awareness/' "${args[@]}"
+      - name: Verify the Arvan homepage after publishing
+        if: inputs.mode == 'publish'
+        env:
+          SITE_DIR: ${{ runner.temp }}/vahideh-public
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          curl --retry 2 -fsS --max-time 25 -H 'Cache-Control: no-cache' "https://drvahidehhosseini.ir/?release=${GITHUB_SHA}" -o "$tmp"
+          cmp "$SITE_DIR/index.html" "$tmp"
