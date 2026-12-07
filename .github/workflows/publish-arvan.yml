@@ -1,6 +1,27 @@
 name: Publish public site to Arvan
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-arvan.yml'
+      - 'index.html'
+      - 'about.html'
+      - 'css/home.css'
+      - 'css/typography.css'
+      - 'fonts/Vazirmatn.woff2'
+      - 'images/brand-logo.webp'
+      - 'images/portrait-720.webp'
+      - 'awareness-lab/index.html'
+      - 'awareness-lab/app.js'
+      - 'awareness-lab/expansion.js'
+      - 'awareness-lab/style.css'
+      - 'awareness-lab/brand.css'
+      - 'awareness-lab/expansion.css'
+      - 'awareness-lab/brand-logo.webp'
+      - 'awareness-lab/portrait-avatar.webp'
+      - 'awareness-lab/content.json'
+      - 'awareness-lab/icon.svg'
   workflow_dispatch:
     inputs:
       mode:
@@ -63,10 +84,10 @@ jobs:
           print("Prepared", len(public_files), "public files. Arvan's existing error page is excluded.")
           PY
       - name: Preview or upload to the existing bucket
-        if: inputs.mode == 'preview' || inputs.mode == 'publish'
+        if: github.event_name == 'push' || inputs.mode == 'preview' || inputs.mode == 'publish'
         env:
           SITE_DIR: ${{ runner.temp }}/vahideh-public
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ github.event_name == 'push' && 'publish' || inputs.mode }}
           AWS_ACCESS_KEY_ID: ${{ secrets.ARVAN_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.ARVAN_S3_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ir-central1
@@ -80,7 +101,7 @@ jobs:
           if [[ "$MODE" == preview ]]; then args+=(--dryrun); fi
           aws s3 sync "$SITE_DIR/" 's3://vahideh-awareness/' "${args[@]}"
       - name: Verify the Arvan homepage after publishing
-        if: inputs.mode == 'publish'
+        if: github.event_name == 'push' || inputs.mode == 'publish'
         env:
           SITE_DIR: ${{ runner.temp }}/vahideh-public
         shell: bash
